@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Telecode Prototype</title>
+        <style>
+            body {
+                font-family: monospace;
+                background-color: #1e1e1e;
+                color: #00ff00;
+                padding: 2rem;
+            }
+            .container {
+                border: 1px solid #00ff00;
+                padding: 1rem;
+                max-width: 600px;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <h1>Telecode Engine</h1>
+            <p>Status: <span id="status">Waiting for WebSocket...</span></p>
+
+            <div id="logs" style="margin-top: 1rem; padding: 1 rem; background-color: #000; height: 150px; overflow-y:auto; border: 1 px dotted #00ff00;">
+            </div>
+        </div>
+        <script>
+            // Grab the UI elements so we can change them
+            const statusText = document.getElementById("status");
+            const logsBox = document.getElementById("logs");
+
+            // A helper function to print text into our black box
+            function logToScreen(message) {
+                logsBox.innerHTML += `<div>> ${message}</div>`;
+                logsBox.scrollTop = logsBox.scrollHeight; // Auto-scroll to the bottom
+            }
+
+            // Sample room and user Id for testing
+            const roomId = "test-room-1";
+            const clientId = "client-" + Math.floor(Math.random()*1000);
+
+            // Create the WebSocket connection
+            const ws = new WebSocket(`ws://localhost:8000/ws/${roomId}/${clientId}`);
+
+            // Event Listeners
+
+            // When the server picks up the connection
+            ws.onopen = function(event) {
+                statusText.innerText = "Connected!";
+                logToScreen(`Joined ${roomId} as ${clientId}`);
+
+                // Echo Test
+                ws.send("Hello Server! Did you get this?");
+            };
+
+            // When the server sends a message back to us
+            ws.onmessage = function(event) {
+                logToScreen(event.data);
+            };
+
+            // When the server crashes
+            ws.onclose = function(event) {
+                statusText.innerText = "Disconnected!";
+                statusText.style.color = "red";
+                logToScreen("Connection lost.");
+            }
+        </script>
+    </body>
+</html>
