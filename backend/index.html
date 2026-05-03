@@ -15,57 +15,166 @@
                 border: 1px solid #00ff00;
                 padding: 1rem;
                 max-width: 600px;
+                margin: 0 auto;
+            }
+            .screen{
+                display: none;
+            }
+            .screen.active {
+                display: block;
+            }
+            input, button {
+                background-color: #000;
+                color: #00ff00;
+                border: 1px solid #00ff00;
+                padding: 0.5rem;
+                font-family: monospace;
+                margin-top: 10px;
+            }
+            button:hover {
+                background-color: #00ff00;
+                color: #000;
+                cursor: pointer;;
             }
         </style>
     </head>
     <body>
         <div class="container">
             <h1>Telecode Engine</h1>
-            <p>Status: <span id="status">Waiting for WebSocket...</span></p>
 
-            <div id="logs" style="margin-top: 1rem; padding: 1 rem; background-color: #000; height: 150px; overflow-y:auto; border: 1 px dotted #00ff00;">
+            <!-- Lobby -->
+            <div id="home-screen" class="screen active">
+                <p>Welcome, Developer. Enter a room code to join the mainframe.</p>
+
+                <input type="text"id="username-input" placeholder="Your Alias">
+                <br>
+                <input type="text" id="room-input" placeholder="Room Code">
+                <br>
+                <button id="join-btn">Connect</button>
+            </div>"
+
+            <!-- Game Page -->
+            <div id="game-screen" class="screen">
+                <h2>Room: <span id="room-display"></span></h2>
+                <p>Status: <span id="status">Waiting for WebSocket...</span></p>
+
+                <div id="logs" style="margin-top: 1rem; padding: 1 rem; background-color: #000; height: 150px; overflow-y:auto; border: 1 px dotted #00ff00;">
+                
+                <!-- TEMPORARY TEST BUTTON -->
+                <button onclick="switchScreen('editor-screen')" style="width: 100%; border-color: yellow; color: yellow;">[DEV] Force Start Round</button>
+                </div>
+            </div>
+
+            <!-- Code Editor -->
+            <div id="editor-screen" class="screen">
+                <h2>Prompt: <span id="prompt-display">Waiting for server...</span></h2>
+                <p style="color: yellow;">Time Remaining: <span id="time-display">60</span></p>
+
+                <div id="editor-container" style="width: 100%; height: 400px; border: 1px solid #00ff00; moragin-top: 10px;">
+                </div>
+
+                <button id="submit-code-btn" style="width: 100%; margin-top: 15px; font-weight: bold;">
+                    Submit Code
+                </button>
             </div>
         </div>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs/loader.min.js"></script>
         <script>
             // Grab the UI elements so we can change them
+            const homeScreen = document.getElementById("home-screen");
+            const gameScreen = document.getElementById("game-screen");
+            const editorScreen = document.getElementById("editor-screen");
+
+            const usernameInput = document.getElementById("username-input");
+            const roomInput = document.getElementById("room-input");
+            const joinBtn = document.getElementById("join-btn");
+
+            const roomDisplay = document.getElementById("room-display");
             const statusText = document.getElementById("status");
             const logsBox = document.getElementById("logs");
+
+            let ws;
+
+            // -- View Router --
+            function switchScreen(screenId) {
+                // Hide all screens
+                homeScreen.classList.remove("active");
+                gameScreen.classList.remove("active");
+                editorScreen.classList.remove("active");
+
+                // The screen we wanna show
+                document.getElementById(screenId).classList.add("active");
+            }
 
             // A helper function to print text into our black box
             function logToScreen(message) {
                 logsBox.innerHTML += `<div>> ${message}</div>`;
                 logsBox.scrollTop = logsBox.scrollHeight; // Auto-scroll to the bottom
             }
+            // --  Event Listeners --
 
-            // Sample room and user Id for testing
-            const roomId = "test-room-1";
-            const clientId = "client-" + Math.floor(Math.random()*1000);
+            // When the user clicks "Join"
+            joinBtn.addEventListener("click", () => {
+                const clientId = usernameInput.value || "Anonymous";
+                const roomId = roomInput.value;
 
-            // Create the WebSocket connection
-            const ws = new WebSocket(`ws://localhost:8000/ws/${roomId}/${clientId}`);
+                if(!roomId) {
+                    alert("You must enter a Valid Room Code!");
+                    return;
+                }
 
-            // Event Listeners
+                // Upate the UI
+                roomDisplay.innerText = roomId;
+                switchScreen("game-screen");
 
-            // When the server picks up the connection
-            ws.onopen = function(event) {
-                statusText.innerText = "Connected!";
-                logToScreen(`Joined ${roomId} as ${clientId}`);
+                // Server
+                ws = new WebSocket(`ws://localhost:8000/ws/${roomId}/${clientId}`);
 
-                // Echo Test
-                ws.send("Hello Server! Did you get this?");
-            };
+                // When the server picks up the connection
+                ws.onopen = function(event) {
+                    statusText.innerText = "Connected!";
+                    logToScreen(`Joined ${roomId} as ${clientId}`);
 
-            // When the server sends a message back to us
-            ws.onmessage = function(event) {
-                logToScreen(event.data);
-            };
+                    // Echo Test
+                    ws.send("Hello Server! Did you get this?");
+                };
 
-            // When the server crashes
-            ws.onclose = function(event) {
-                statusText.innerText = "Disconnected!";
-                statusText.style.color = "red";
-                logToScreen("Connection lost.");
-            }
+                // When the server sends a message back to us
+                ws.onmessage = function(event) {
+                    logToScreen(event.data);
+                };
+
+                // When the server crashes
+                ws.onclose = function(event) {
+                    statusText.innerText = "Disconnected!";
+                    statusText.style.color = "red";
+                    logToScreen("Connection lost.");
+                }
+            });
+
+            // -- Monaco Editor Setup --
+
+            require.config({ paths: {'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs'}});
+
+            require(['vs/editor/editor.main'], function() {
+                window.codeEditor = monaco.editor.create(document.getElementById('editor-container'), {
+                    value: '# Write your Python logic here\ndef solution():\n    pass',
+                    language: "python",
+                    theme: "vs-dark",
+                    minimap: {enabled: false},
+                    fontSize: 16,
+                    automaticLayout: true
+                });
+            });
+
+            document.getElementById("submit-code-btn").addEventListener("clicks", () => {
+                const userCode = window.codeEditor.getValue();
+
+                console.log("Sending code to server:\n", userCode);
+                logToScreen("Code Submitted! Waiting for other players...");
+
+                switchScreen("game-screen");
+            });
         </script>
     </body>
 </html>
