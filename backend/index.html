@@ -5,79 +5,177 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Telecode Prototype</title>
         <style>
+            :root {
+                --bg-dark: #0f141e; /* Deep navy from your mockups */
+                --bg-panel: #1a2235;
+                --accent: #82e2b0; /* Mint green */
+                --text-main: #e2e8f0;
+                --text-muted: #94a3b8;
+            }
+
             body {
-                font-family: monospace;
-                background-color: #1e1e1e;
-                color: #00ff00;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                background-color: var(--bg-dark);
+                color: var(--text-main);
+                margin: 0;
+                display: flex;
+                height: 100vh;
+                overflow: hidden;
+            }
+
+            /* --- LAYOUT --- */
+            .sidebar {
+                width: 250px;
+                background-color: var(--bg-dark);
+                border-right: 1px solid #2d3748;
+                padding: 1.5rem;
+                display: flex;
+                flex-direction: column;
+            }
+            .main-content {
+                flex-grow: 1;
                 padding: 2rem;
+                overflow-y: auto;
             }
-            .container {
-                border: 1px solid #00ff00;
-                padding: 1rem;
-                max-width: 600px;
-                margin: 0 auto;
-            }
-            .screen{
-                display: none;
-            }
-            .screen.active {
-                display: block;
-            }
-            input, button {
-                background-color: #000;
-                color: #00ff00;
-                border: 1px solid #00ff00;
-                padding: 0.5rem;
-                font-family: monospace;
-                margin-top: 10px;
-            }
-            button:hover {
-                background-color: #00ff00;
+
+            /* --- COMPONENTS --- */
+            h1, h2, h3 { margin-top: 0; }
+            .logo { color: var(--accent); font-weight: bold; font-size: 1.5rem; margin-bottom: 2rem; }
+            
+            button {
+                background-color: var(--accent);
                 color: #000;
-                cursor: pointer;;
+                border: none;
+                padding: 0.75rem 1.5rem;
+                border-radius: 8px;
+                font-weight: bold;
+                cursor: pointer;
+                transition: opacity 0.2s;
+            }
+            button:hover { opacity: 0.8; }
+            button.secondary {
+                background-color: transparent;
+                border: 1px solid #4a5568;
+                color: var(--text-main);
+            }
+
+            input, select {
+                background-color: var(--bg-dark);
+                border: 1px solid #4a5568;
+                color: var(--text-main);
+                padding: 0.75rem;
+                border-radius: 8px;
+                width: 100%;
+                margin-bottom: 1rem;
+                box-sizing: border-box;
+            }
+
+            /* --- UI ROUTING --- */
+            .screen { display: none; }
+            .screen.active { display: block; }
+            
+            /* --- SPLIT SCREEN EDITOR --- */
+            .editor-layout {
+                display: flex;
+                gap: 1.5rem;
+                height: calc(100vh - 100px);
+            }
+            .prompt-panel {
+                flex: 1;
+                background-color: var(--bg-panel);
+                padding: 1.5rem;
+                border-radius: 12px;
+                overflow-y: auto;
+            }
+            .code-panel {
+                flex: 2;
+                display: flex;
+                flex-direction: column;
+            }
+            .editor-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                background-color: var(--bg-panel);
+                padding: 0.5rem 1rem;
+                border-radius: 8px 8px 0 0;
+            }
+            #editor-container {
+                flex-grow: 1;
+                border-radius: 0 0 8px 8px;
+                overflow: hidden;
             }
         </style>
     </head>
     <body>
-        <div class="container">
-            <h1>Telecode Engine</h1>
+        <!-- SIDEBAR NAVIGATION -->
+        <aside class="sidebar">
+            <div class="logo">Telecode</div>
+            <button style="margin-bottom: 2rem;">+ New Room</button>
+            
+            <div style="display: flex; flex-direction: column; gap: 1rem; color: var(--text-muted);">
+                <div style="cursor: pointer; color: var(--accent);">👥 Lobby</div>
+                <div style="cursor: pointer;">&lt;&gt; Code Editor</div>
+                <div style="cursor: pointer;">📊 Standings</div>
+            </div>
+        </aside>
 
-            <!-- Lobby -->
-            <div id="home-screen" class="screen active">
-                <p>Welcome, Developer. Enter a room code to join the mainframe.</p>
+        <!-- MAIN CONTENT AREA -->
+        <main class="main-content">
+            
+            <!-- SCREEN 1: LOGIN -->
+            <div id="home-screen" class="screen active" style="max-width: 400px; margin: 10vh auto; background: var(--bg-panel); padding: 2rem; border-radius: 12px;">
+                <h2 style="text-align: center; margin-bottom: 1.5rem;">Enter a cozy coding space.</h2>
+                <input type="text" id="username-input" placeholder="Choose an alias...">
+                <input type="text" id="room-input" placeholder="Enter Room Code...">
+                <button id="join-btn" style="width: 100%;">Join Room</button>
+            </div>
 
-                <input type="text"id="username-input" placeholder="Your Alias">
-                <br>
-                <input type="text" id="room-input" placeholder="Room Code">
-                <br>
-                <button id="join-btn">Connect</button>
-            </div>"
-
-            <!-- Game Page -->
+            <!-- SCREEN 2: LOBBY -->
             <div id="game-screen" class="screen">
-                <h2>Room: <span id="room-display"></span></h2>
+                <h2>Room: <span id="room-display" style="color: var(--accent);"></span></h2>
                 <p>Status: <span id="status">Waiting for WebSocket...</span></p>
-
-                <div id="logs" style="margin-top: 1rem; padding: 1 rem; background-color: #000; height: 150px; overflow-y:auto; border: 1 px dotted #00ff00;">
                 
-                <!-- TEMPORARY TEST BUTTON -->
-                <button onclick="switchScreen('editor-screen')" style="width: 100%; border-color: yellow; color: yellow;">[DEV] Force Start Round</button>
-                </div>
+                <div id="logs" style="margin-top: 1rem; padding: 1rem; background-color: var(--bg-panel); height: 150px; overflow-y: auto; border-radius: 8px;"></div>
+                <button onclick="switchScreen('editor-screen')" style="margin-top: 1rem;">[DEV] Start Game</button>
             </div>
 
-            <!-- Code Editor -->
+            <!-- SCREEN 3: CODE EDITOR -->
             <div id="editor-screen" class="screen">
-                <h2>Prompt: <span id="prompt-display">Waiting for server...</span></h2>
-                <p style="color: yellow;">Time Remaining: <span id="time-display">60</span></p>
+                <div class="editor-layout">
+                    
+                    <!-- Left Side: The Problem -->
+                    <div class="prompt-panel">
+                        <h2 id="prompt-title">Waiting for Prompt...</h2>
+                        <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
+                            <span style="background: #2d3748; padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 0.8rem;">ARRAYS</span>
+                            <span style="background: #2d3748; padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 0.8rem;">MATH</span>
+                        </div>
+                        <p id="prompt-desc" style="color: var(--text-muted); line-height: 1.6;">
+                            The server will assign your prompt when the round begins.
+                        </p>
+                        <p style="color: var(--accent); font-weight: bold;">Time Remaining: <span id="timer-display">60</span>s</p>
+                        <button id="submit-code-btn" style="width: 100%; margin-top: 2rem;">Submit Code</button>
+                    </div>
 
-                <div id="editor-container" style="width: 100%; height: 400px; border: 1px solid #00ff00; moragin-top: 10px;">
+                    <!-- Right Side: The Compiler -->
+                    <div class="code-panel">
+                        <div class="editor-header">
+                            <span style="color: var(--text-muted); font-family: monospace;">solution</span>
+                            
+                            <!-- THE LANGUAGE DROPDOWN -->
+                            <select id="language-select" style="width: auto; margin: 0; padding: 0.2rem 0.5rem; background: var(--bg-dark); border: none;">
+                                <option value="python">Python 3</option>
+                                <option value="java">Java</option>
+                            </select>
+                        </div>
+                        <div id="editor-container"></div>
+                    </div>
+                    
                 </div>
-
-                <button id="submit-code-btn" style="width: 100%; margin-top: 15px; font-weight: bold;">
-                    Submit Code
-                </button>
             </div>
-        </div>
+
+        </main>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs/loader.min.js"></script>
         <script>
             // Grab the UI elements so we can change them
@@ -154,16 +252,32 @@
 
             // -- Monaco Editor Setup --
 
-            require.config({ paths: {'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs'}});
-
+            // --- MONACO EDITOR SETUP ---
+            require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs' }});
+            
             require(['vs/editor/editor.main'], function() {
                 window.codeEditor = monaco.editor.create(document.getElementById('editor-container'), {
-                    value: '# Write your Python logic here\ndef solution():\n    pass',
+                    value: "def solution():\n    # Write your logic here\n    pass",
                     language: "python",
                     theme: "vs-dark",
-                    minimap: {enabled: false},
-                    fontSize: 16,
+                    minimap: { enabled: false },
+                    fontSize: 15,
                     automaticLayout: true
+                });
+
+                // --- NEW: LANGUAGE DROPDOWN LOGIC ---
+                document.getElementById('language-select').addEventListener('change', function(e) {
+                    const newLanguage = e.target.value;
+                    
+                    // Tell Monaco to switch the language model dynamically
+                    monaco.editor.setModelLanguage(window.codeEditor.getModel(), newLanguage);
+                    
+                    // Optional: Provide starter code based on the language
+                    if (newLanguage === 'java') {
+                        window.codeEditor.setValue('class Solution {\n    public void solve() {\n        // Write your logic here\n    }\n}');
+                    } else if (newLanguage === 'python') {
+                        window.codeEditor.setValue('def solution():\n    # Write your logic here\n    pass');
+                    }
                 });
             });
 
