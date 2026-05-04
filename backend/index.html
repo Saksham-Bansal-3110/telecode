@@ -135,9 +135,17 @@
             <div id="game-screen" class="screen">
                 <h2>Room: <span id="room-display" style="color: var(--accent);"></span></h2>
                 <p>Status: <span id="status">Waiting for WebSocket...</span></p>
-                
+
+                <!-- NEW: A place to show who is in the room -->
+                <div style="margin-top: 1rem; padding: 1rem; background: var(--bg-dark); border: 1px solid #2d3748; border-radius: 8px;">
+                    <h3 style="margin-bottom: 0.5rem; font-size: 1rem; color: var(--text-muted);">Connected Hackers</h3>
+                    <ul id="player-list" style="list-style-type: square; padding-left: 1.5rem; color: var(--accent);">
+                        <!-- JavaScript will inject players here -->
+                    </ul>
+                </div>
+
                 <div id="logs" style="margin-top: 1rem; padding: 1rem; background-color: var(--bg-panel); height: 150px; overflow-y: auto; border-radius: 8px;"></div>
-                <button onclick="switchScreen('editor-screen')" style="margin-top: 1rem;">[DEV] Start Game</button>
+                <button onclick="ws.send(JSON.stringify({action: 'start_game'}))" style="margin-top: 1rem;">[DEV] Start Game</button>           
             </div>
 
             <!-- SCREEN 3: CODE EDITOR -->
@@ -232,14 +240,80 @@
                 ws.onopen = function(event) {
                     statusText.innerText = "Connected!";
                     logToScreen(`Joined ${roomId} as ${clientId}`);
-
-                    // Echo Test
-                    ws.send("Hello Server! Did you get this?");
                 };
 
                 // When the server sends a message back to us
                 ws.onmessage = function(event) {
-                    logToScreen(event.data);
+                    // Parse the incoming Json String into a JavaScript Object
+                    const data = JSON.parse(event.data);
+
+                    // Route the data based on its "type"
+                    if(data.type === "room_update") {
+                        // Print the system message to the terminal
+                        logToScreen(data.message);
+
+                        // Clear the current player list
+                        const playerUl = document.getElementById("player-list");
+                        playerUl.innerHTML = "";
+
+                        // Loop throught the array of players from Python and add them to the screen
+                        data.players.forEach(player => {
+                            const li = document.createElement("li");
+                            li.innerText = player;
+                            playerUl.appendChild(li);
+                        });
+                    }
+
+                    if(data.type === "game_start") {
+                        switchScreen("editor-screen");
+
+                        document.getElementById("prompt-title").innerText = data.problem.title;
+                        document.getElementById("prompt-desc").innerText = data.problem.description;
+
+                        window.currentTemplates = data.problem.templates; // Store the templates for later when user changes language
+
+                        const currentLang = document.getElementById('language-select').value;
+                        window.codeEditor.setValue(window.currentTemplates[currentLang] || "");
+
+                        window.codeEditor.updateOptions({ readOnly: false });
+                        btn.innerText = "Submit Code";
+                        btn.disabled = false;
+                        btn.style.backgroundColor = "var(--accent)";
+                        btn.style.color = "#000";
+                    }
+
+                    if(data.type === "timer_update") {
+                        document.getElementById("timer-display").innerText = data.time_left;
+
+                        if(data.time_left <= 10) {
+                            document.getElementById("timer-display").style.color = "red";
+                        }
+                    }
+
+                    if(data.type === "force_collect") {
+                        const currentCode = window.codeEditor.getValue();
+
+                        ws.send(JSON.stringify({
+                            action: "final_submit",
+                            code: currentCode
+                        }));
+                    }
+
+                    if(data.type === "phase_2_start") {
+                        document.getElementById("prompt-title").innerText = `Continue ${data.partner}'s Solution`;
+                        document.getElementById("prompt-desc").innerHTML = data.problem.description;
+
+                        window.codeEditor.setValue(data.code);
+                        window.codeEditor.updateOptions({ readOnly: false });
+
+                        const btn = document.getElementById("submit-code-btn");
+                        btn.innerText = "Submit Code";
+                        btn.disabled = false;
+                        btn.style.backgroundColor = "var(--accent)";
+                        btn.style.color = "#000";
+
+                        logToScreen(`Code Swappen! Received code from ${data.partner}.`);
+                    }
                 };
 
                 // When the server crashes
@@ -273,21 +347,31 @@
                     monaco.editor.setModelLanguage(window.codeEditor.getModel(), newLanguage);
                     
                     // Optional: Provide starter code based on the language
-                    if (newLanguage === 'java') {
-                        window.codeEditor.setValue('class Solution {\n    public void solve() {\n        // Write your logic here\n    }\n}');
-                    } else if (newLanguage === 'python') {
-                        window.codeEditor.setValue('def solution():\n    # Write your logic here\n    pass');
+                    if (window.currentTemplates && window.currentTemplates[newLanguage]) {
+                        window.codeEditor.setValue(window.currentTemplates[newLanguage]);
                     }
                 });
             });
 
-            document.getElementById("submit-code-btn").addEventListener("clicks", () => {
+            document.getElementById("submit-code-btn").addEventListener("click", () => {
+                // Grab the code from the Monaco editor
                 const userCode = window.codeEditor.getValue();
 
-                console.log("Sending code to server:\n", userCode);
-                logToScreen("Code Submitted! Waiting for other players...");
+                // Sent it to the Python server as Json
+                ws.send(JSON.stringify({
+                    action: "submit_code",
+                    code: userCode
+                }));
 
-                switchScreen("game-screen");
+                // Physically lock the code editor
+                window.codeEditor.updateOptions({ readOnly: true });
+
+                // Disable the button so they can't spam it
+                const btn = document.getElementById("submit-code-btn");
+                btn.innerText = "Code Locked. waiting for others...";
+                btn.disabled = true;
+                btn.style.backgroundColor = "#4a5568";
+                btn.style.color = "#e2e8f0";
             });
         </script>
     </body>
